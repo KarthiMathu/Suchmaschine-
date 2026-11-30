@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marktplatz-Suche</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --muted:#666; --line:#ddd; --accent:#0b6bcb; --card:#f6f7f9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16181c; --fg:#eee; --muted:#9aa; --line:#333; --accent:#5aa9ff; --card:#1f2228; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg);
+         max-width:720px; margin:0 auto; padding:16px; line-height:1.4; }
+  h1 { font-size:22px; }
+  .box { background:var(--card); padding:14px; border-radius:10px; display:grid; gap:12px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  label { display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px; flex:1; min-width:140px; }
+  input[type=text], input[type=number] { padding:10px; border:1px solid var(--line); border-radius:6px;
+         background:var(--bg); color:var(--fg); font-size:16px; width:100%; }
+  button { padding:10px 16px; border:0; border-radius:6px; background:var(--accent);
+           color:#fff; font-size:15px; cursor:pointer; }
+  button.sec { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .list { display:grid; gap:8px; margin-top:14px; }
+  .item { display:flex; align-items:center; justify-content:space-between; gap:10px;
+          border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .item .name { font-weight:600; }
+  .item small { display:block; color:var(--muted); font-weight:400; }
+  .chk { display:flex; align-items:center; gap:8px; }
+  .chk input { width:18px; height:18px; }
+  .hint { color:var(--muted); font-size:13px; margin-top:14px; }
+</style>
+</head>
+<body>
+<h1>Marktplatz-Suche</h1>
+
+<div class="box">
+  <div class="row">
+    <label>Suchbegriff
+      <input type="text" id="q" placeholder="z. B. Rennvelo" autofocus>
+    </label>
+    <label>Max. Preis (CHF)
+      <input type="number" id="max" value="500" min="0" step="10">
+    </label>
+  </div>
+  <div class="row">
+    <button id="alle">Alle gewählten öffnen</button>
+  </div>
+</div>
+
+<div class="list" id="liste"></div>
+
+<p class="hint">
+  Die Suche öffnet sich jeweils auf der Plattform selbst in einem neuen Tab.
+  Falls dein Browser nur den ersten Tab zulässt, erlaube Pop-ups für diese Seite
+  oder nutze die einzelnen «Öffnen»-Knöpfe. Bei Plattformen mit Hinweis «Preis ggf. manuell»
+  musst du den Preisfilter auf der Seite selbst setzen.
+</p>
+
+<script>
+// ----- Plattformen: hier kannst du Einträge ändern oder ergänzen -----
+// {q} = Suchbegriff, {max} = Maximalpreis
+const PLATTFORMEN = [
+  { name: "eBay.ch",     url: "https://www.ebay.ch/sch/i.html?_nkw={q}&_udhi={max}&_sop=15", preis: true },
+  { name: "Ricardo",     url: "https://www.ricardo.ch/de/s/{q}/", preis: false },
+  { name: "Tutti",       url: "https://www.tutti.ch/de/li/ganze-schweiz?q={q}", preis: false },
+  { name: "Anibis",      url: "https://www.anibis.ch/de/q/{q}", preis: false },
+  { name: "Facebook Marketplace", url: "https://www.facebook.com/marketplace/search/?query={q}&maxPrice={max}&sortBy=price_ascend", preis: true },
+  { name: "Google Shopping", url: "https://www.google.com/search?tbm=shop&q={q}&tbs=mr:1,price:1,ppr_max:{max}", preis: true },
+];
+// ----------------------------------------------------------------------
+
+const liste = document.getElementById("liste");
+const qEl = document.getElementById("q");
+const maxEl = document.getElementById("max");
+
+function bauen(p) {
+  const q = encodeURIComponent(qEl.value.trim());
+  const max = encodeURIComponent(maxEl.value || "");
+  return p.url.replaceAll("{q}", q).replaceAll("{max}", max);
+}
+
+function oeffnen(p) {
+  if (!qEl.value.trim()) { qEl.focus(); return false; }
+  const w = window.open(bauen(p), "_blank", "noopener");
+  return !!w;
+}
+
+PLATTFORMEN.forEach((p, i) => {
+  const div = document.createElement("div");
+  div.className = "item";
+  div.innerHTML = `
+    <label class="chk"><input type="checkbox" checked data-i="${i}">
+      <span class="name">${p.name}<small>${p.preis ? "Preisfilter automatisch" : "Preis ggf. manuell filtern"}</small></span>
+    </label>
+    <button class="sec" data-open="${i}">Öffnen</button>`;
+  liste.appendChild(div);
+});
+
+liste.addEventListener("click", e => {
+  const i = e.target.dataset.open;
+  if (i !== undefined) oeffnen(PLATTFORMEN[i]);
+});
+
+document.getElementById("alle").addEventListener("click", () => {
+  const gewaehlt = [...liste.querySelectorAll("input[type=checkbox]:checked")]
+    .map(c => PLATTFORMEN[c.dataset.i]);
+  let blockiert = false;
+  gewaehlt.forEach(p => { if (!oeffnen(p)) blockiert = true; });
+  if (blockiert && qEl.value.trim()) {
+    alert("Der Browser hat Pop-ups blockiert. Bitte Pop-ups für diese Seite erlauben.");
+  }
+});
+
+qEl.addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("alle").click();
+});
+</script>
+</body>
+</html>
