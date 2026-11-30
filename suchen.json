@@ -1,0 +1,6 @@
+{
+  "suchen": [
+    { "begriff": "Rennvelo", "max_preis": 500, "seiten": 2 },
+    { "begriff": "Nikon Z6", "max_preis": 900, "seiten": 2, "plattformen": ["tutti", "ricardo"] }
+  ]
+}

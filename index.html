@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Marktplatz-Suche</title>
+<title>Meine Marktplatz-Suche</title>
 <style>
   :root { --bg:#fff; --fg:#1a1a1a; --muted:#666; --line:#ddd; --accent:#0b6bcb; --card:#f6f7f9; }
   @media (prefers-color-scheme: dark) {
@@ -11,110 +11,126 @@
   }
   * { box-sizing: border-box; }
   body { font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg);
-         max-width:720px; margin:0 auto; padding:16px; line-height:1.4; }
-  h1 { font-size:22px; }
-  .box { background:var(--card); padding:14px; border-radius:10px; display:grid; gap:12px; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; }
-  label { display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px; flex:1; min-width:140px; }
-  input[type=text], input[type=number] { padding:10px; border:1px solid var(--line); border-radius:6px;
-         background:var(--bg); color:var(--fg); font-size:16px; width:100%; }
-  button { padding:10px 16px; border:0; border-radius:6px; background:var(--accent);
-           color:#fff; font-size:15px; cursor:pointer; }
-  button.sec { background:transparent; color:var(--accent); border:1px solid var(--accent); }
-  .list { display:grid; gap:8px; margin-top:14px; }
-  .item { display:flex; align-items:center; justify-content:space-between; gap:10px;
-          border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
-  .item .name { font-weight:600; }
-  .item small { display:block; color:var(--muted); font-weight:400; }
-  .chk { display:flex; align-items:center; gap:8px; }
-  .chk input { width:18px; height:18px; }
-  .hint { color:var(--muted); font-size:13px; margin-top:14px; }
+         max-width:760px; margin:0 auto; padding:16px; line-height:1.4; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:12px; }
+  .filter { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  select, input { padding:9px; border:1px solid var(--line); border-radius:6px;
+         background:var(--bg); color:var(--fg); font-size:15px; flex:1; min-width:120px; }
+  .karte { display:flex; justify-content:space-between; gap:12px; padding:12px;
+           border:1px solid var(--line); border-radius:10px; margin-bottom:8px;
+           background:var(--card); text-decoration:none; color:inherit; }
+  .karte:hover { border-color:var(--accent); }
+  .titel { font-weight:600; word-break:break-word; }
+  .meta { color:var(--muted); font-size:13px; margin-top:2px; }
+  .preis { font-weight:700; white-space:nowrap; font-size:16px; }
+  .neu { font-size:11px; background:var(--accent); color:#fff; border-radius:4px; padding:1px 6px; margin-left:6px; }
+  .leer { color:var(--muted); padding:24px 0; text-align:center; }
+  .links { font-size:13px; margin-top:16px; display:flex; gap:16px; flex-wrap:wrap; }
+  .links a { color:var(--accent); }
 </style>
 </head>
 <body>
-<h1>Marktplatz-Suche</h1>
+<h1>Meine Marktplatz-Suche</h1>
+<div class="sub" id="stand">Lade …</div>
 
-<div class="box">
-  <div class="row">
-    <label>Suchbegriff
-      <input type="text" id="q" placeholder="z. B. Rennvelo" autofocus>
-    </label>
-    <label>Max. Preis (CHF)
-      <input type="number" id="max" value="500" min="0" step="10">
-    </label>
-  </div>
-  <div class="row">
-    <button id="alle">Alle gewählten öffnen</button>
-  </div>
+<div class="filter">
+  <input id="text" type="search" placeholder="Filtern …">
+  <select id="suche"><option value="">Alle Suchen</option></select>
+  <select id="plattform"><option value="">Alle Plattformen</option></select>
+  <select id="sort">
+    <option value="preis">Preis aufsteigend</option>
+    <option value="neu">Neueste zuerst</option>
+  </select>
 </div>
 
-<div class="list" id="liste"></div>
+<div id="liste"></div>
 
-<p class="hint">
-  Die Suche öffnet sich jeweils auf der Plattform selbst in einem neuen Tab.
-  Falls dein Browser nur den ersten Tab zulässt, erlaube Pop-ups für diese Seite
-  oder nutze die einzelnen «Öffnen»-Knöpfe. Bei Plattformen mit Hinweis «Preis ggf. manuell»
-  musst du den Preisfilter auf der Seite selbst setzen.
-</p>
+<div class="links" id="links"></div>
 
 <script>
-// ----- Plattformen: hier kannst du Einträge ändern oder ergänzen -----
-// {q} = Suchbegriff, {max} = Maximalpreis
-const PLATTFORMEN = [
-  { name: "eBay.ch",     url: "https://www.ebay.ch/sch/i.html?_nkw={q}&_udhi={max}&_sop=15", preis: true },
-  { name: "Ricardo",     url: "https://www.ricardo.ch/de/s/{q}/", preis: false },
-  { name: "Tutti",       url: "https://www.tutti.ch/de/li/ganze-schweiz?q={q}", preis: false },
-  { name: "Anibis",      url: "https://www.anibis.ch/de/q/{q}", preis: false },
-  { name: "Facebook Marketplace", url: "https://www.facebook.com/marketplace/search/?query={q}&maxPrice={max}&sortBy=price_ascend", preis: true },
-  { name: "Google Shopping", url: "https://www.google.com/search?tbm=shop&q={q}&tbs=mr:1,price:1,ppr_max:{max}", preis: true },
-];
-// ----------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+let daten = [];
 
-const liste = document.getElementById("liste");
-const qEl = document.getElementById("q");
-const maxEl = document.getElementById("max");
+function chf(n) { return "CHF " + n.toLocaleString("de-CH", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+function istNeu(r, stand) { return stand && (new Date(stand) - new Date(r.erstmals)) < 48 * 3600 * 1000; }
 
-function bauen(p) {
-  const q = encodeURIComponent(qEl.value.trim());
-  const max = encodeURIComponent(maxEl.value || "");
-  return p.url.replaceAll("{q}", q).replaceAll("{max}", max);
-}
+function zeichnen(stand) {
+  const t = $("text").value.trim().toLowerCase();
+  const s = $("suche").value, p = $("plattform").value;
+  let z = daten.filter(r =>
+    (!s || r.suche === s) && (!p || r.plattform === p) &&
+    (!t || r.titel.toLowerCase().includes(t)));
+  z.sort($("sort").value === "neu"
+    ? (a, b) => new Date(b.erstmals) - new Date(a.erstmals)
+    : (a, b) => a.preis - b.preis);
 
-function oeffnen(p) {
-  if (!qEl.value.trim()) { qEl.focus(); return false; }
-  const w = window.open(bauen(p), "_blank", "noopener");
-  return !!w;
-}
-
-PLATTFORMEN.forEach((p, i) => {
-  const div = document.createElement("div");
-  div.className = "item";
-  div.innerHTML = `
-    <label class="chk"><input type="checkbox" checked data-i="${i}">
-      <span class="name">${p.name}<small>${p.preis ? "Preisfilter automatisch" : "Preis ggf. manuell filtern"}</small></span>
-    </label>
-    <button class="sec" data-open="${i}">Öffnen</button>`;
-  liste.appendChild(div);
-});
-
-liste.addEventListener("click", e => {
-  const i = e.target.dataset.open;
-  if (i !== undefined) oeffnen(PLATTFORMEN[i]);
-});
-
-document.getElementById("alle").addEventListener("click", () => {
-  const gewaehlt = [...liste.querySelectorAll("input[type=checkbox]:checked")]
-    .map(c => PLATTFORMEN[c.dataset.i]);
-  let blockiert = false;
-  gewaehlt.forEach(p => { if (!oeffnen(p)) blockiert = true; });
-  if (blockiert && qEl.value.trim()) {
-    alert("Der Browser hat Pop-ups blockiert. Bitte Pop-ups für diese Seite erlauben.");
+  const liste = $("liste");
+  liste.textContent = "";
+  if (!z.length) {
+    const d = document.createElement("div");
+    d.className = "leer";
+    d.textContent = "Keine Treffer.";
+    liste.appendChild(d);
+    return;
   }
-});
+  z.forEach(r => {
+    const a = document.createElement("a");
+    a.className = "karte"; a.href = r.url; a.target = "_blank"; a.rel = "noopener";
+    const links = document.createElement("div");
+    const titel = document.createElement("div");
+    titel.className = "titel"; titel.textContent = r.titel;
+    if (istNeu(r, stand)) {
+      const n = document.createElement("span"); n.className = "neu"; n.textContent = "NEU";
+      titel.appendChild(n);
+    }
+    const meta = document.createElement("div");
+    meta.className = "meta"; meta.textContent = r.plattform + " · " + r.suche;
+    links.append(titel, meta);
+    const preis = document.createElement("div");
+    preis.className = "preis"; preis.textContent = chf(r.preis);
+    a.append(links, preis);
+    liste.appendChild(a);
+  });
+}
 
-qEl.addEventListener("keydown", e => {
-  if (e.key === "Enter") document.getElementById("alle").click();
-});
+function optionen(sel, werte) {
+  [...new Set(werte)].sort().forEach(w => {
+    const o = document.createElement("option"); o.value = o.textContent = w; sel.appendChild(o);
+  });
+}
+
+async function start() {
+  try {
+    const r = await fetch("daten/resultate.json", { cache: "no-store" });
+    const j = await r.json();
+    daten = j.treffer || [];
+    $("stand").textContent = j.aktualisiert
+      ? `${daten.length} Treffer · Stand ${new Date(j.aktualisiert).toLocaleString("de-CH")}`
+      : "Noch keine Daten. Starte die Suche unter «Actions» auf GitHub.";
+    optionen($("suche"), daten.map(d => d.suche));
+    optionen($("plattform"), daten.map(d => d.plattform));
+    ["text", "suche", "plattform", "sort"].forEach(id =>
+      $(id).addEventListener(id === "text" ? "input" : "change", () => zeichnen(j.aktualisiert)));
+    zeichnen(j.aktualisiert);
+  } catch (e) {
+    $("stand").textContent = "Daten konnten nicht geladen werden.";
+  }
+
+  // Links zu GitHub (nur auf github.io)
+  const m = location.hostname.match(/^(.+)\.github\.io$/);
+  const repo = location.pathname.split("/")[1];
+  if (m && repo) {
+    const basis = `https://github.com/${m[1]}/${repo}`;
+    const L = $("links");
+    [["Suchen bearbeiten", `${basis}/edit/main/suchen.json`],
+     ["Jetzt aktualisieren", `${basis}/actions/workflows/suche.yml`]].forEach(([txt, href]) => {
+      const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = txt;
+      L.appendChild(a);
+    });
+  }
+}
+start();
 </script>
 </body>
 </html>
